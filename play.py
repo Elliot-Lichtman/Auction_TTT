@@ -4,15 +4,12 @@ Play auction tic-tac-toe against the computer.
     python3 play.py            # you'll be asked for your side, the money and who picks first
     python3 play.py --hints    # also show the result with best play after each auction
 
-Squares are numbered like a phone keypad:
+Squares are numbered as follows:
 
     1 | 2 | 3
     4 | 5 | 6
     7 | 8 | 9
 
-Each turn the picker chooses a square, then both players bid in secret. The
-computer settles its bid before you type yours and never looks at it.
-Starting money must be under $100.
 """
 
 import argparse

@@ -1,5 +1,6 @@
 """
-How much is one extra dollar worth?
+Research question: Where does one extra dollar force a win in auction tic-tac-toe?
+Does this match the threshold for the continuous version of the game? (no!)
 
 One player starts with n + 1 dollars and the other with n. For every n up to
 --max this finds the result with best play, both when the richer player picks

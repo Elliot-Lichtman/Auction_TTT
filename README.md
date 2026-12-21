@@ -50,21 +50,26 @@ Both cutoffs exist because more money never hurts. That holds for every
 later position, working backwards from finished boards.
 
 **Matching the bids up.** Say X picked the square, so X wins ties. If X bids
-b and O bids c, the payoff is f(b) when b >= c and g(c) when c > b.
+b and O bids c, X takes the square when b >= c and O takes it when c > b.
 
-- **X has a bid that always works** (a row of all 1s) exactly when C < B.
-  Any bid b from C to B - 1 keeps f(b) = 1, and if O tops it, O pays more
-  than C, so g = 1 too.
-- **O has a bid that always works** (a column of all 0s) exactly when
-  B <= C. O bids some c from B to C. If X matches or beats it, X pays at
-  least B, so f = 0. If X bids less, O takes the square for at most C, so
-  g = 0.
+- **X has a bid that always works** (a row of all 1s) when some bid b is
+  cheap enough to keep f(b) = 1 (b < B) and high enough that if O tops it, O
+  pays more than C (b >= C). Bids can't be negative, so this happens exactly
+  when max(C, 0) < B.
+- **O has a bid that always works** (a column of all 0s) when some bid c
+  makes f = 0 if X matches or beats it (c >= B) and g = 0 if O takes the
+  square (c <= C). A bid of 0 only needs the first part, because X always
+  matches it. So this happens exactly when B <= max(C, 0).
 
-Exactly one of C < B and B <= C is true, so exactly one player has a single
-bid that settles this goal whatever the other bids, and that bid is a saddle
-point. When O picks, O wins ties, which moves each condition by one dollar;
-the same argument goes through. Players can't bid more than they have, which
-only removes high bids and changes nothing above.
+Exactly one of those two conditions is true, so exactly one player has a
+single bid that settles this goal whatever the other bids, and that bid is a
+saddle point. When O picks, O wins ties, and the same reasoning gives the
+conditions C < max(B - 1, 0) for X and max(B - 1, 0) <= C for O. Players
+can't bid more than they have, which only removes bids that nobody needs.
+
+The max(·, 0) matters because taking a square isn't always good, even for
+free. The loser of an auction picks the next square and wins its ties, so
+sometimes it is better to let the opponent have a square.
 
 **Win, draw and loss together.** Run the same argument for X's goal of
 "at least a draw":
@@ -81,7 +86,9 @@ what makes the solver possible: each position needs only the two threshold
 tables, not a matrix game.
 
 `python3 solver.py` runs `self_check()`, which confirms the computed tables
-behave exactly this way at every position and money split. An earlier
+behave exactly this way at every position and money split. These conditions
+were also checked directly on all 26 million auctions with up to $12 per
+player. An earlier
 version of this project solved every auction as a matrix game with linear
 programming. On every position tested, it found a pure saddle point and the
 same results as this solver.

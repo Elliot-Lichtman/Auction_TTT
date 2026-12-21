@@ -1,16 +1,6 @@
 """
 Exact solver for discrete auction tic-tac-toe.
 
-Rules
------
-* X and O each start with a whole number of dollars.
-* One player (the "picker") chooses an empty square. Both players then submit
-  sealed bids: whole dollars, from 0 up to what they have.
-* The higher bid wins the square and pays that bid to the bank (the loser
-  pays nothing). Ties go to the picker.
-* The player who lost the auction picks the next square.
-* Three in a row wins; a full board with no line is a draw.
-
 Method
 ------
 More money never hurts, so for each goal ("X wins" or "X doesn't lose") and
@@ -20,7 +10,7 @@ each position (board, picker) we store one table over O's money:
 
 X can force the goal exactly when x >= need[o]. Anything X can't do with
 max_money dollars is stored as max_money + 1. The tables are filled in by
-working backwards from finished boards (see GoalSolver._bid_needs).
+working backwards from finished boards.
 
 Every position turns out to be decided by a single bid, so no mixed
 (randomised) strategies are ever needed; see README.md. self_check() verifies
@@ -242,15 +232,6 @@ class AuctionTTT:
     # --- checks
 
     def self_check(self):
-        """Returns a list of problems; empty means every check passed.
-
-        1. Determinacy: at every position and money split, exactly one of
-           "X can force a win" and "O can stop X winning" holds. (O's side is
-           X's "no loss" table with the players swapped.) Together with the same
-           for draws, this is why pure bids are enough.
-        2. More money for O never helps X.
-        3. Rotations and reflections of a board give the same tables.
-        """
         problems = []
         money = np.arange(self.max_money + 1)
         for (board, picker), need in list(self.win.memo.items()):
