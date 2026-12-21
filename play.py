@@ -1,8 +1,11 @@
 """
-Play auction tic-tac-toe against the computer.
+Play auction tic-tac-toe against the computer, in either version.
 
-    python3 play.py            # you'll be asked for your side, the money and who picks first
-    python3 play.py --hints    # also show the result with best play after each auction
+    python3 play.py            # asks for the version, your side, the money and who picks first
+    python3 play.py --hints    # also shows the result with best play after each auction
+
+Discrete: money and bids are whole dollars, and starting money must be under
+$100. Continuous: money and bids can be any amount, like 12 or 12.5 or 0.375.
 
 Squares are numbered as follows:
 
@@ -13,14 +16,33 @@ Squares are numbered as follows:
 """
 
 import argparse
+import re
 import time
+from fractions import Fraction
 
-from solver import (AuctionTTT, EMPTY, START_BOARD, game_over, open_squares,
-                    other, place, winner)
+import continuous_solver
+import discrete_solver
+from tictactoe import EMPTY, START_BOARD, game_over, other, place, winner
 
-LIMIT = 100   # starting money must be below this
+DISCRETE_LIMIT = 100   # discrete starting money must be below this
 
 RESULT = {1: "X can force a win", 0: "a draw", -1: "O can force a win"}
+NUMBER = re.compile(r"^\d+(\.\d+)?$|^\.\d+$")
+
+
+def money_text(amount):
+    """Exact amount of money: $12, $12.50, $0.375."""
+    amount = Fraction(amount)
+    for digits in range(13):
+        scaled = amount * 10 ** digits
+        if scaled.denominator == 1:
+            if digits == 0:
+                return "$%d" % scaled
+            digits = max(digits, 2)   # $10.50 rather than $10.5
+            text = "%d" % (amount * 10 ** digits)
+            text = text.rjust(digits + 1, "0")
+            return "$%s.%s" % (text[:-digits], text[-digits:])
+    return "$%.6f" % float(amount)
 
 
 def show(board, money):
@@ -28,39 +50,47 @@ def show(board, money):
     rows = [" %s | %s | %s " % tuple(cells[r:r + 3]) for r in (0, 3, 6)]
     print()
     print("\n---+---+---\n".join(rows))
-    print("\nX has $%d, O has $%d" % (money["X"], money["O"]))
+    print("\nX has %s, O has %s" % (money_text(money["X"]), money_text(money["O"])))
 
 
-def ask_int(prompt, low, high):
+def ask_money(prompt, whole, high=None):
+    """A whole number of dollars (discrete) or any amount (continuous), up to high."""
     while True:
-        text = input(prompt).strip()
-        try:
-            n = int(text)
-        except ValueError:
-            print("  please type a whole number")
+        text = input(prompt).strip().lstrip("$")
+        if whole and not text.isdigit():
+            print("  please type a whole number of dollars")
             continue
-        if low <= n <= high:
-            return n
-        print("  please choose a number from %d to %d" % (low, high))
+        if not whole and not NUMBER.match(text):
+            print("  please type an amount like 10 or 12.5")
+            continue
+        amount = int(text) if whole else Fraction(text)
+        if high is None or amount <= high:
+            return amount
+        print("  that's more than %s" % money_text(high))
 
 
-def ask_side(prompt, default=None):
+def ask_choice(prompt, choices, default=None):
     hint = " [%s]" % default if default else ""
     while True:
-        text = input("%s (X or O)%s: " % (prompt, hint)).strip().upper()
+        text = input("%s (%s)%s: " % (prompt, " or ".join(choices), hint)).strip()
         if not text and default:
             return default
-        if text in ("X", "O"):
-            return text
-        print("  please type X or O")
+        for c in choices:
+            if text.lower() == c.lower() or (len(text) == 1 and c.lower().startswith(text.lower())):
+                return c
+        print("  please type %s" % " or ".join(choices))
 
 
 def ask_square(board):
     while True:
-        sq = ask_int("Your pick: which square (1-9)? ", 1, 9) - 1
-        if board[sq] == EMPTY:
-            return sq
-        print("  that square is taken")
+        text = input("Your pick: which square (1-9)? ").strip()
+        if text.isdigit() and 1 <= int(text) <= 9:
+            sq = int(text) - 1
+            if board[sq] == EMPTY:
+                return sq
+            print("  that square is taken")
+        else:
+            print("  please choose a number from 1 to 9")
 
 
 def main():
@@ -69,18 +99,23 @@ def main():
                         help="show the result with best play after each auction")
     args = parser.parse_args()
 
-    me = ask_side("Play as")
-    money = {
-        "X": ask_int("X's starting money ($0-%d): " % (LIMIT - 1), 0, LIMIT - 1),
-        "O": ask_int("O's starting money ($0-%d): " % (LIMIT - 1), 0, LIMIT - 1),
-    }
-    first = ask_side("Who picks the first square", default="X")
+    version = ask_choice("Version", ["discrete", "continuous"], default="discrete")
+    whole = version == "discrete"
+    me = ask_choice("Play as", ["X", "O"])
+    limit = DISCRETE_LIMIT - 1 if whole else None
+    range_text = " ($0-%d)" % limit if whole else ""
+    money = {p: ask_money("%s's starting money%s: " % (p, range_text), whole, limit) for p in "XO"}
+    first = ask_choice("Who picks the first square", ["X", "O"], default="X")
     cpu = other(me)
 
-    print("Solving every position for money up to $%d ..." % max(money.values()), flush=True)
+    print("Solving every position ...", flush=True)
     start = time.time()
-    game = AuctionTTT(max(money.values()))
-    print("done in %.1fs. You are %s; the computer is %s." % (time.time() - start, me, cpu))
+    if whole:
+        game = discrete_solver.AuctionTTT(max(money.values()))
+    else:
+        game = continuous_solver.AuctionTTT()
+    print("done in %.1fs. %s version: you are %s; the computer is %s."
+          % (time.time() - start, version.capitalize(), me, cpu))
 
     board, picker = START_BOARD, first
     if args.hints:
@@ -102,10 +137,10 @@ def main():
             my_bid = 0
             print("You have $0, so you bid $0.")
         else:
-            my_bid = ask_int("Your sealed bid for square %d ($0-%d): " % (square + 1, money[me]),
-                             0, money[me])
+            my_bid = ask_money("Your sealed bid for square %d ($0-%s): "
+                               % (square + 1, money_text(money[me]).lstrip("$")), whole, money[me])
         bids = {me: my_bid, cpu: cpu_bid}
-        print("Bids: you $%d, computer $%d." % (my_bid, cpu_bid))
+        print("Bids: you %s, computer %s." % (money_text(my_bid), money_text(cpu_bid)))
 
         # 3. higher bid wins and pays; ties go to the picker; the loser picks next
         if bids["X"] != bids["O"]:
