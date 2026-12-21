@@ -244,6 +244,51 @@ tiny amount, and those dollars add up over the auctions left in the game.
 When X has the tie advantage it only has to match O's bid, so it can come out
 up to $1 cheaper.
 
+### Two examples at the extremes
+
+These two positions show the largest gaps in each direction.
+
+**Whole dollars cost X $4 more.** O has $1 and picks the next square:
+
+```
+O O X
+O O .
+. . .
+```
+
+O wins by taking any one of the four empty squares, so X has to win every
+auction until it completes the right-hand column. O keeps losing, so O keeps
+picking, and as the picker O wins every tie. With any amount, X just has to
+bid a little more than O's $1 each time: X needs more than $4 (threshold
+4/5). With whole dollars, X has to bid $2 each time to beat O's $1, so X
+needs $8.
+
+**Whole dollars save X about $1.** O has $46 and X picks the next square:
+
+```
+X . O
+. X .
+. . .
+```
+
+With any amount, X needs more than 13/36 of the money, which is more than
+$26. With whole dollars, X needs only $25. Here the tie advantage is X's, so
+it works the other way: O can't take a square from X by outbidding it by a
+tiny amount, but has to pay a whole extra dollar.
+
+Both can be checked with:
+
+```
+python3 -c "import discrete_solver as d, continuous_solver as c
+g, h = d.AuctionTTT(50), c.AuctionTTT()
+for board, picker, o in [('OOXOO....', 'O', 1), ('X.O.X....', 'X', 46)]:
+    t = h.win.threshold(board, picker)
+    print(board, 'discrete: X needs', g.win.need(board, picker)[o],
+          '| continuous: X needs more than', float(o * t / (1 - t)))"
+```
+
+(Boards are written row by row from the top left, with `.` for empty.)
+
 ### Small stakes: where the versions really differ
 
 **Equal money.** In the continuous version equal money is always a draw.
